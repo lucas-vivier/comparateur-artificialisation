@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesurer le sol</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE grand format de presse, sobre et grave
+   IDEA la photo aérienne commentée : un territoire vu du ciel, un contour, une phrase
+   PICTURE une scène fixe plein écran (photos IGN, grilles, cartes) qui change au défilement
+   COLOUR bleu nuit #0A0F6B, bleu vif #3B4BFF, blanc ; orange #FF5A36 réservé aux pièges
+   TYPE Roboto Mono partout, quatre tailles
+   LAYOUT scène collante plein écran ; encadré blanc à gauche sur ordinateur, en bas sur téléphone */
+:root{color-scheme:dark;--nuit:#0A0F6B;--bleu:#3B4BFF;--blanc:#fff;--orange:#FF5A36;--gris:#B9BFE6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--nuit);color:var(--blanc)}
+body{font:16px/1.55 "Roboto Mono",ui-monospace,Menlo,Consolas,monospace;overflow-x:clip}
+img{max-width:100%;display:block}
+.scrolly{position:relative}
+.stage{position:sticky;top:0;height:100svh;overflow:hidden;background:var(--nuit)}
+.scene{position:absolute;inset:0;opacity:0;transition:opacity .7s ease;pointer-events:none}
+.scene.on{opacity:1;pointer-events:auto}
+.fill{position:absolute;inset:0;width:100%;height:100%}
+.fill img,img.fill{width:100%;height:100%;object-fit:cover;transition:opacity .9s ease}
+svg.fill{overflow:visible}
+.b{fill:rgba(59,75,255,.62);stroke:var(--bleu);stroke-width:3;transition:fill-opacity .6s,stroke-opacity .6s;vector-effect:non-scaling-stroke}
+.pd{fill:none;stroke:#fff;stroke-width:2;stroke-dasharray:6 5;vector-effect:non-scaling-stroke;transition:stroke-opacity .6s}
+.hz{fill:url(#hatch);stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;transition:opacity .6s}
+.off{opacity:0}
+.credit{position:absolute;right:14px;bottom:10px;font-size:11px;letter-spacing:.04em;color:rgba(255,255,255,.75);text-transform:uppercase;z-index:3;text-shadow:0 0 6px rgba(10,15,107,.9)}
+.steps{position:relative;z-index:2;margin-top:-100svh}
+.step{min-height:105svh;display:flex;align-items:center;padding:0 max(5vw,16px);pointer-events:none}
+.step:first-child{min-height:100svh}
+.box{pointer-events:auto;max-width:480px;background:#fff;color:var(--bleu);border:1px solid #d9dcf2;padding:26px 30px;font-size:18px;line-height:1.6;box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.box b{font-weight:700}
+.box p{margin:0}
+.box p+p{margin-top:.8em}
+.step.empty .box{display:none}
+.chap{justify-content:center;text-align:center}
+.chap h2{font-weight:500;font-size:clamp(28px,4.4vw,44px);line-height:1.15;letter-spacing:-.02em;margin:0;max-width:16em;text-wrap:balance}
+.chap .n{display:block;font-size:14px;color:var(--gris);margin-bottom:14px}
+.cap{position:absolute;font-size:13px;color:#fff;background:var(--nuit);padding:3px 8px}
+.yr{position:absolute;left:16px;top:36px;font-size:14px;background:var(--nuit);color:#fff;padding:4px 10px;z-index:2}
+/* grilles de vignettes */
+.grid{position:absolute;inset:0;display:grid;gap:clamp(8px,1.6vw,18px);padding:clamp(10px,2vw,28px);align-content:center;justify-content:center;grid-template-columns:repeat(var(--c,4),minmax(0,min(22vh,18vw)))}
+.tile{position:relative;aspect-ratio:1;overflow:hidden;transition:opacity .6s, filter .6s}
+.tile img{width:100%;height:100%;object-fit:cover}
+.tile svg{position:absolute;inset:0;width:100%;height:100%}
+.grid.dim .tile{opacity:.25}
+.grid.dim .tile.lit{opacity:1}
+.tile .b{fill-opacity:0;stroke-opacity:0}
+.tile.lit .b{fill-opacity:1;stroke-opacity:1}
+.tile.h .hz{opacity:1}
+.tile .hz{opacity:0}
+.trip{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,minmax(0,min(28vw,46vh)));gap:16px;align-content:center;justify-content:center;padding:20px}
+.trip figure{margin:0;position:relative}
+.trip figcaption{font-size:13px;color:var(--gris);margin-top:8px}
+.duo{position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,min(40vw,60vh)));gap:18px;align-content:center;justify-content:center;padding:20px}
+.duo figure{margin:0;position:relative;aspect-ratio:1.5;overflow:hidden}
+.duo img{width:100%;height:100%;object-fit:cover}
+.duo figcaption{position:absolute;left:10px;bottom:10px;font-size:14px;background:var(--nuit);padding:3px 8px}
+/* barres */
+.bars{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;gap:clamp(24px,6vw,90px);padding:14vh 8vw 18vh}
+.bar{width:min(120px,18vw);display:flex;flex-direction:column;align-items:center;gap:10px;height:100%;justify-content:flex-end}
+.bar i{display:block;width:100%;background:var(--bleu);transition:height 1s ease}
+.bar i.rg{background:repeating-linear-gradient(45deg,#3B4BFF 0 6px,#8a93ff 6px 12px)}
+.dec{position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,min(32vw,420px)));gap:24px;align-content:center;justify-content:center;padding:20px}
+.card{position:relative;border:1px solid rgba(255,255,255,.7);padding:22px 22px 26px;background:rgba(10,15,107,.82);font-size:14px;line-height:1.5}
+.card .k{color:var(--gris);font-size:12px;display:block;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.35)}
+.card h3{font-weight:500;font-size:19px;margin:0 0 8px;line-height:1.3}
+.card .v{display:inline-block;margin-top:14px;border:1px solid #fff;padding:3px 10px;font-size:13px}
+.card .m{color:var(--gris);margin-top:12px;display:block}
+.bar.ff i{background:transparent;border:2px dashed #fff}
+.bar span{font-size:14px;text-align:center}
+.bar strong{font-size:20px;font-weight:500;white-space:nowrap}
+/* carrés */
+.sq{position:absolute;inset:0;display:flex;flex-wrap:wrap;gap:6px;align-content:center;justify-content:center;padding:12vh 10vw}
+.sq i{width:clamp(14px,2.6vw,30px);aspect-ratio:1;background:#2a3190;transition:background .6s}
+.sq i.v{background:var(--bleu)}
+.sq i.p{background:#1a1f7a}
+.sq i.w{background:#fff}
+.sq i.r{background:#8a93ff}
+.sq.pages i{aspect-ratio:.72;width:clamp(16px,2.8vw,34px)}
+/* interactifs */
+.ctrl{position:absolute;left:50%;bottom:clamp(40px,8vh,80px);transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;z-index:4}
+.ctrl[hidden]{display:none}
+.ctrl button{font:inherit;font-size:14px;min-height:44px;padding:8px 14px;background:var(--nuit);color:#fff;border:1px solid #fff;cursor:pointer}
+.ctrl button[aria-pressed=true]{background:#fff;color:var(--bleu)}
+.ctrl button:focus-visible,.search input:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.tip{position:absolute;z-index:5;background:#fff;color:var(--bleu);font-size:13px;padding:8px 10px;pointer-events:none;max-width:240px;display:none}
+.search input{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--bleu);color:var(--bleu);background:#fff;margin-top:12px}
+.res{list-style:none;margin:10px 0 0;padding:0;font-size:14px}
+.res li{padding:8px 0;border-top:1px solid #e3e5f6}
+.res li span{display:block;color:#5a64c8;font-size:13px}
+.legend{font-size:13px;color:var(--gris);position:absolute;left:50%;transform:translateX(-50%);top:clamp(20px,6vh,50px);width:max-content;max-width:min(90vw,620px);text-align:center}
+.legend em{font-style:normal;display:inline-block;width:12px;height:12px;vertical-align:-1px;margin:0 6px 0 14px}
+/* plans de ligne */
+.line svg text{font-family:"Roboto Mono",monospace;fill:#fff}
+.line .tr{fill:none;stroke-width:10;stroke-linecap:round}
+.draw .tr{stroke-dasharray:var(--L);stroke-dashoffset:var(--L)}
+.scene.on.draw .tr{animation:dr 2.4s ease forwards}
+@keyframes dr{to{stroke-dashoffset:0}}
+.st{fill:var(--nuit);stroke:#fff;stroke-width:3}
+.pg{fill:var(--orange)}
+/* fin */
+.methode{padding:clamp(40px,8vh,90px) max(5vw,16px);max-width:900px;margin:0 auto;font-size:14px;color:var(--gris)}
+.methode h2{font-size:22px;font-weight:500;color:#fff;margin:0 0 18px}
+.methode p{margin:0 0 12px}
+.titre{min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;padding:0 max(5vw,16px) 12vh;position:relative;z-index:2}
+.titre h1{font-weight:500;font-size:clamp(32px,5.6vw,58px);line-height:1.08;letter-spacing:-.02em;margin:0;max-width:13em;text-wrap:balance;text-shadow:0 0 20px rgba(10,15,107,.6)}
+.titre p{max-width:34em;font-size:17px;margin:18px 0 0;color:#e6e8fb;text-shadow:0 0 10px rgba(10,15,107,.9)}
+@media(min-width:900px){.R .grid,.R .trip,.R .duo,.R .bars,.R .sq,.R .dec{left:min(40vw,520px) !important;width:auto !important;right:0}
+.R .zz,.R svg.fill{left:min(40vw,520px) !important;width:calc(100% - min(40vw,520px)) !important}.R .legend{left:calc(min(40vw,520px) + (100vw - min(40vw,520px))/2)}.R .ctrl{left:calc(min(40vw,520px) + (100vw - min(40vw,520px))/2)}}
+.titre{background:linear-gradient(to top,rgba(10,15,107,.92) 0%,rgba(10,15,107,.55) 45%,rgba(10,15,107,0) 75%)}
+.prog{position:fixed;left:0;top:0;height:3px;background:var(--bleu);z-index:9;width:0}
+.chapnow{position:fixed;left:14px;top:10px;z-index:9;font-size:12px;color:var(--gris);text-shadow:0 0 6px var(--nuit)}
+@media(max-width:700px){
+.step{align-items:flex-end;padding-bottom:7svh}
+.box{font-size:16px;padding:18px 20px;max-width:none;width:100%}
+.grid{--c:3 !important;grid-template-columns:repeat(3,minmax(0,28vw));align-content:start;padding-top:10svh}
+.trip{grid-template-columns:repeat(3,minmax(0,30vw));align-content:start;padding-top:12svh;gap:8px}
+.trip figcaption{font-size:11px}
+.dec{grid-template-columns:minmax(0,90vw);align-content:start;padding-top:8svh;gap:10px}.card{padding:14px}.card h3{font-size:16px}
+.duo{grid-template-columns:minmax(0,90vw);align-content:start;padding-top:8svh;gap:10px}
+.duo figure{aspect-ratio:2}
+.bars{padding:10svh 10vw 45svh}
+.sq{align-content:start;padding:10svh 6vw}
+.legend{white-space:normal;width:90vw;text-align:center}
+.ctrl{bottom:auto;top:14svh}
+.line svg{height:60svh !important;top:2svh !important;width:100% !important}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}.draw .tr{stroke-dashoffset:0}}
+</style>
+</head>
+<body>
+<div class="prog" id="prog"></div>
+<div class="chapnow" id="chapnow" aria-hidden="true"></div>
+<div class="scrolly">
+<div class="stage" id="stage" aria-hidden="true">
+<svg width="0" height="0" style="position:absolute"><defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="rgba(10,15,107,.25)"/><line x1="0" y1="0" x2="0" y2="9" stroke="#fff" stroke-width="2.4"/></pattern></defs></svg>
+<div class="credit" id="credit"></div>
+<div class="tip" id="tip"></div>
+</div>
+<div class="steps" id="steps">
+
+<header class="titre" data-s="hero" data-v="24" data-c="BD ORTHO / IGN">
+<h1>Mesurer le sol : pourquoi la France ne compte pas ses terres de la même façon partout</h1>
+<p>D'ici à 2031, chaque commune doit freiner la construction sur ses champs et ses forêts. Encore faut-il s'entendre sur la mesure. Enquête, photos aériennes à l'appui.</p>
+</header>
+
+<section class="step chap" data-s="blank" data-chap="Combien de terres disparaissent ?"><h2><span class="n">1</span>Combien de terres disparaissent ?</h2></section>
+<section class="step" data-s="hero" data-v="11" data-c="BD ORTHO / IGN, 2011"><div class="box"><p>Il y a quelques années, c'était un champ.</p></div></section>
+<section class="step" data-s="hero" data-v="24b" data-c="BD ORTHO / IGN, 2024 ; OCS GE / IGN"><div class="box"><p>C'est aujourd'hui un lotissement.</p></div></section>
+<section class="step" data-s="grid" data-v="one" data-c="BD ORTHO, OCS GE / IGN"><div class="box"><p>Combien de terres comme celle-ci disparaissent chaque année ? La réponse dépend de l'outil qui les mesure.</p></div></section>
+<section class="step" data-s="france" data-v="two" data-c="Corine Land Cover 2012 ; Teruti-Lucas 2014"><div class="box"><p>Selon une source, <b>5,3 %</b> du territoire est artificialisé. Selon une autre, <b>9,3 %</b>.</p></div></section>
+<section class="step" data-s="tl" data-c="Loi Climat et résilience"><div class="box"><p>Depuis 2021, la loi impose de diviser par deux, d'ici à 2031, les constructions sur les espaces naturels, agricoles et forestiers. Puis de viser zéro artificialisation nette en 2050.</p></div></section>
+<section class="step" data-s="zoom" data-c="BD ORTHO / IGN"><div class="box"><p>Ce cap descend de la région jusqu'à la commune. Les schémas intercommunaux doivent l'intégrer avant février 2027, les plans locaux d'urbanisme avant février 2028.</p></div></section>
+
+<section class="step chap" data-s="blank" data-chap="Deux façons de compter"><h2><span class="n">2</span>Deux façons de compter</h2></section>
+<section class="step" data-s="hero" data-v="parc" data-c="Cadastre ; BD ORTHO / IGN"><div class="box"><p>Jusqu'en 2031, on compte les terrains qui basculent dans la ville : la parcelle entière, d'un bloc.</p></div></section>
+<section class="step" data-s="hero" data-v="emp" data-c="BD ORTHO, OCS GE / IGN"><div class="box"><p>Ensuite, on devra compter ce qui recouvre réellement le sol, et à quoi il sert.</p></div></section>
+<section class="step" data-s="trip" data-c="BD ORTHO, OCS GE / IGN"><div class="box"><p>Les deux mesures ne coïncident pas toujours : un hangar sur une prairie, un terrain rendu à l'herbe, un jardin arboré.</p></div></section>
+<section class="step" data-s="chantier" data-c="BD ORTHO, OCS GE / IGN"><div class="box"><p>Et la règle bouge : un hectare garanti par commune, une enveloppe nationale de 12 500 hectares pour les grands projets. Ce qu'on mesurera après 2031 reste débattu.</p></div></section>
+<section class="step" data-s="dec" data-c="CAA de Bordeaux, 15/02/2022 ; TA de Strasbourg, 24/07/2025"><div class="box"><p>Ces chiffres pèsent devant le juge. À Toulouse, une consommation passée mal expliquée a contribué à l'annulation du plan d'urbanisme. Les recours ne paraissent toutefois pas se multiplier.</p></div></section>
+<section class="step" data-s="bars" data-v="metz" data-c="TA de Strasbourg, 24/07/2025, n° 2404936"><div class="box"><p>À Metz, le plan estimait la consommation de 2013 à 2022 à <b>618 ou 655 hectares</b>, selon les pages. Le portail national en comptait <b>337</b>. Le juge a relevé cet écart non justifié ; un appel est en cours.</p></div></section>
+<section class="step empty" data-s="zoom3" data-c="BD ORTHO / IGN"><div class="box"></div></section>
+
+<section class="step chap" data-s="blank" data-chap="Ce qu'on attend d'une carte"><h2><span class="n">3</span>Ce qu'on attend d'une carte</h2></section>
+<section class="step" data-s="creteil" data-v="layers" data-c="BD ORTHO, OCS GE / IGN, 2021"><div class="box"><p>Une carte du sol ne sert pas qu'à compter des hectares. Elle aide aussi à repérer le ruissellement, les continuités écologiques ou les sites à renaturer.</p></div></section>
+<section class="step" data-s="quad" data-c="BD ORTHO, OCS GE / IGN"><div class="box"><p>Pour la juger, quatre questions : que montre-t-elle, avec quelle finesse, à quelle date, et à quel prix pour ceux qui l'utilisent ?</p></div></section>
+
+<section class="step chap" data-s="blank" data-chap="Une carte vue du ciel"><h2><span class="n">4</span>Une carte vue du ciel</h2></section>
+<section class="step" data-s="france" data-v="fill" data-c="OCS GE / IGN"><div class="box"><p>Une carte nationale décrit désormais tout le territoire : l'OCS GE, produite par l'IGN.</p></div></section>
+<section class="step" data-s="creteil" data-v="scan" data-c="BD ORTHO, OCS GE / IGN"><div class="box"><p>Elle est dessinée à partir de photos aériennes, par une intelligence artificielle, puis vérifiée par des opérateurs.</p></div></section>
+<section class="step" data-s="france" data-v="years" data-c="OCS GE / IGN"><div class="box"><p>Elle a ses angles morts : les objets trop petits, et des photos prises à des années différentes selon les départements.</p></div></section>
+<section class="step" data-s="strip" data-c="BD ORTHO / IGN"><div class="box"><p>Lancée au début des années 2010, elle a changé de méthode en route. En Bourgogne-Franche-Comté, ce changement a multiplié par <b>45</b> les changements détectés entre deux éditions.</p></div></section>
+
+<section class="step chap" data-s="blank" data-chap="Un territoire, deux chiffres"><h2><span class="n">5</span>Un territoire, deux chiffres</h2></section>
+<section class="step" data-s="bars" data-v="nat" data-c="OCS GE / IGN ; Fichiers fonciers / Cerema ; nos calculs"><div class="box"><p>Additionnée sur tous les départements, l'artificialisation vue du ciel dépasse d'environ <b>16 %</b> celle que comptent les données fiscales.</p></div></section>
+<section class="step" data-s="epci" data-v="ratio" data-c="OCS GE / IGN ; Fichiers fonciers / Cerema ; nos calculs"><div class="box"><p>Mais chaque intercommunalité a son propre écart. Pour une sur dix, la carte voit moins des deux tiers ; pour une autre sur dix, plus du double.</p></div></section>
+<section class="step" data-s="pair" data-c="BD ORTHO, OCS GE / IGN ; cadastre"><div class="box"><p>L'écart tient surtout aux règles. La carte compte des surfaces agricoles et des chantiers ; les données fiscales comptent <b>2,3 fois</b> plus d'habitat.</p></div></section>
+<section class="step" data-s="creteil" data-v="proj" data-c="BD ORTHO, OCS GE / IGN, 2021"><div class="box"><p>Même en ville, deux cartes d'accord à <b>91,5 %</b> divergent. Dans le Val-de-Marne, près de la moitié de l'écart tient aux pelouses et aux espaces verts.</p></div></section>
+<section class="step" data-s="carreaux" data-c="OCS GE / IGN ; Cerema ; nos calculs"><div class="box"><p>Et les deux sources ne situent pas les changements aux mêmes endroits.</p></div></section>
+<section class="step empty" data-s="grid" data-v="all" data-c="BD ORTHO, OCS GE / IGN"><div class="box"></div></section>
+
+<section class="step chap" data-s="blank" data-chap="Quand la carte change, pas le sol"><h2><span class="n">6</span>Quand la carte change, pas le sol</h2></section>
+<section class="step" data-s="sig3" data-v="a" data-c="BD ORTHO / IGN, 2021"><div class="box"><p>Regardez bien cette photo.</p></div></section>
+<section class="step" data-s="sig3" data-v="b" data-c="BD ORTHO, OCS GE / IGN, 2024"><div class="box"><p>Ici, rien n'a changé sur le terrain. Pourtant, la carte compte une nouvelle surface artificialisée : c'est sa description qui a changé, pas le sol.</p></div></section>
+<section class="step" data-s="grid" data-v="hatch" data-c="OCS GE / IGN ; nos calculs"><div class="box"><p>Sur treize départements, tenir compte des corrections de la carte fait passer le rythme d'artificialisation nette d'environ <b>2 400 à 1 200 hectares</b> par an.</p></div></section>
+<section class="step" data-s="sq" data-v="dep" data-c="IGN"><div class="box"><p>Les collectivités peuvent signaler les erreurs. Environ <b>160 000</b> signalements ont été déposés ; moins de la moitié ont été retenus. Certains départements n'en ont presque pas fait.</p></div></section>
+<section class="step" data-s="france" data-v="ge" data-c="Entretiens"><div class="box"><p>Faute d'être connue, la correction braque parfois. Près de Strasbourg, des communes y voient un « outil de la contrainte ». La carte régionale du Grand Est, elle, a été construite avec ses utilisateurs.</p></div></section>
+
+<section class="step chap" data-s="blank" data-chap="Le verdict dépend de l'outil"><h2><span class="n">7</span>Le verdict dépend de l'outil</h2></section>
+<section class="step" data-s="epci" data-v="gray" data-c="Nos calculs"><div class="box"><p>Nous avons appliqué la même règle à 1 214 intercommunalités : diviser par deux leur rythme des dix années précédentes. Un test simplifié, sans valeur réglementaire.</p></div></section>
+<section class="step" data-s="epci" data-v="ff" data-ctrl="1" data-c="OCS GE / IGN ; Fichiers fonciers / Cerema ; nos calculs"><div class="box"><p>Avec les données fiscales, <b>13 %</b> tiennent l'objectif. Avec la carte de l'IGN, <b>8 %</b>, ou <b>24 %</b> si l'on déduit les surfaces rendues à la nature.</p></div></section>
+<section class="step" data-s="epci" data-v="flip" data-c="Nos calculs"><div class="box"><p>Pour <b>205</b> intercommunalités, soit 7,5 millions d'habitants, le verdict change avec le seul outil de mesure.</p></div></section>
+<section class="step" data-s="bars" data-v="idf" data-c="OCS GE / IGN ; Fichiers fonciers / Cerema ; nos calculs"><div class="box"><p>En Île-de-France, la carte de l'IGN mesure un rythme <b>1,7 fois</b> supérieur à celui des données fiscales, avant correction.</p></div></section>
+<section class="step empty" data-s="epci" data-v="mix" data-c="Nos calculs"><div class="box"></div></section>
+
+<section class="step chap" data-s="blank" data-chap="Qui choisit l'outil ?"><h2><span class="n">8</span>Qui choisit l'outil ?</h2></section>
+<section class="step" data-s="france" data-v="reg" data-c="Entretiens"><div class="box"><p>Aucune règle n'impose de source. En Île-de-France et dans le Grand Est, l'État accompagne le choix de la région plutôt qu'il ne l'impose.</p></div></section>
+<section class="step" data-s="sq" data-v="docs" data-c="Nos calculs"><div class="box"><p>Nous avons lu 97 documents publiés par des collectivités depuis 2024. La plupart s'appuient sur les données fiscales. Un seul fonde son chiffre principal sur la carte de l'IGN.</p></div></section>
+<section class="step" data-s="sq" data-v="pages" data-c="Nos calculs"><div class="box"><p>Les outils prêts à l'emploi pèsent lourd : un modèle de rapport en ligne, fondé sur les données fiscales, est à l'origine de 18 rapports sur 49.</p></div></section>
+
+<section class="step chap" data-s="blank" data-chap="Ce que la carte sait faire"><h2><span class="n">9</span>Ce que la carte sait faire</h2></section>
+<section class="step" data-s="creteil" data-v="layers" data-c="BD ORTHO, OCS GE / IGN"><div class="box"><p>Au-delà du décompte, la carte de l'IGN sert déjà : ruissellement, continuités écologiques, sites à renaturer, inventaire des gaz à effet de serre. À condition d'être croisée avec d'autres données.</p></div></section>
+<section class="step" data-s="creteil" data-v="out" data-c="BD ORTHO, OCS GE / IGN"><div class="box"><p>Seule, elle ne descend pas à la parcelle : haies, arbres isolés et petits jardins lui échappent.</p></div></section>
+
+<section class="step chap" data-s="blank" data-chap="Sur le terrain"><h2><span class="n">10</span>Sur le terrain</h2></section>
+<section class="step" data-s="line1" data-c=""><div class="box"><p>Une petite commune rurale suit un parcours guidé, avec une seule source. Une commune dotée d'une carte régionale doit en articuler deux, et justifier chaque écart.</p></div></section>
+<section class="step" data-s="line2" data-c=""><div class="box"><p>Après 2031, une intercommunalité n'aura un chiffre fiable qu'en appliquant les corrections de la carte, et en expliquant le passage d'une source à l'autre.</p></div></section>
+<section class="step" data-s="line3" data-c=""><div class="box"><p>Tout écart n'est pas une erreur : la date de la photo et la taille de l'objet se vérifient d'abord. Pour corriger la carte nationale, la fenêtre est d'environ 20 jours, sans retour garanti.</p></div></section>
+<section class="step" data-s="line4" data-c=""><div class="box"><p>En ville, la carte suffit pour mesurer l'imperméabilisation. Pour la nature en ville, elle doit être complétée ; pour les îlots de chaleur, d'autres données prennent le relais.</p></div></section>
+
+<section class="step chap" data-s="blank" data-chap="Les conditions d'une carte commune"><h2><span class="n">11</span>Les conditions d'une carte commune</h2></section>
+<section class="step" data-s="hero" data-v="both" data-c="BD ORTHO, OCS GE / IGN ; cadastre"><div class="box"><p>Une carte commune ne s'imposera qu'à trois conditions : être plus fiable, mieux gouvernée, et adoptée par ceux qui l'utilisent.</p></div></section>
+<section class="step" data-s="sig3" data-v="clear" data-c="BD ORTHO, OCS GE / IGN"><div class="box"><p>D'abord, republier une édition corrigée de la première carte, et numéroter chaque version.</p></div></section>
+<section class="step" data-s="sq" data-v="depeq" data-c=""><div class="box"><p>Ensuite, dire à chacun ce qu'est devenu son signalement, et aider d'abord les territoires les moins outillés.</p></div></section>
+<section class="step" data-s="hero" data-v="both" data-c="BD ORTHO, OCS GE / IGN ; cadastre"><div class="box"><p>Puis rendre les cartes comparables : documenter le passage de l'une à l'autre, et permettre à chacun de les confronter.</p></div></section>
+<section class="step" data-s="sq" data-v="pagesb" data-c=""><div class="box"><p>Enfin, accompagner chaque territoire selon ses moyens, élus compris, et intégrer la carte aux outils qu'ils utilisent déjà.</p></div></section>
+<section class="step" data-s="blank" data-c="OCS GE / IGN ; Fichiers fonciers / Cerema ; nos calculs"><div class="box search"><p><b>Et votre commune ?</b></p><label for="q" style="position:absolute;left:-9999px">Nom de la commune</label><input id="q" type="search" placeholder="Nom de la commune" autocomplete="off"><ul class="res" id="res" aria-live="polite"></ul></div></section>
+</div>
+</div>
+
+<section class="methode" id="methode">
+<h2>Méthodologie</h2>
+<p>Les rythmes comparés proviennent de l'OCS GE de l'IGN (surfaces devenues artificialisées entre les deux dernières éditions de chaque département, corrections publiées par l'IGN appliquées quand elles existent) et des Fichiers fonciers retraités par le Cerema (consommation d'espaces naturels, agricoles et forestiers), ramenés aux mêmes années. Les périodes diffèrent d'un département à l'autre, de 2018-2021 à 2023-2025 : les totaux ne constituent pas un bilan national sur une période commune.</p>
+<p>Le test de trajectoire applique à chaque intercommunalité une même règle simplifiée : diviser par deux le rythme 2011-2021 des Fichiers fonciers. Il ne tient compte ni de la territorialisation des objectifs par les régions, ni des exemptions prévues par les textes. Il n'a aucune valeur réglementaire. Une variante qui retire de la carte les usages agricoles et les chantiers porte la part des intercommunalités « dans les clous » à 46 % ; c'est une convention exploratoire, non une mesure validée.</p>
+<p>Le corpus de 97 documents (rapports triennaux, schémas de cohérence territoriale, plans locaux d'urbanisme publiés de 2024 à 2026) n'est pas représentatif de l'ensemble des collectivités. Les entretiens ont été menés en octobre et novembre 2026 auprès de services de l'État, de régions, d'agences d'urbanisme et de collectivités.</p>
+<p>Ces chiffres sont des estimations qui n'ont pas été validées par l'IGN ni par le Cerema. Photos aériennes : BD ORTHO, IGN (2011 à 2024). Contours : OCS GE, IGN ; cadastre, DGFiP. Exemples photographiques : Val-de-Marne.</p>
+</section>
+<script src="app.js"></script>
+</body>
+</html>
